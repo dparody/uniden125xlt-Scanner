@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Control and program a Uniden BC125-family scanner over USB. Edit channels, save CSV backups, and record scanner audio locally.">
+  <title>UNIDEN Console</title>
+  <link rel="stylesheet" href="style.css?v=scanner-space">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="chrome">
+      <h1 class="wordmark"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>UNIDEN Console</h1>
+      <div class="top-actions">
+        <span id="connection" class="connection-state"><i></i> Demo mode</span>
+        <span id="model" class="model">USB disconnected</span>
+        <button id="help" class="quiet" aria-controls="setup" aria-expanded="false">Setup &amp; help</button>
+        <button id="connect" class="primary"><span class="plug" aria-hidden="true"></span><span id="connect-label">Connect USB</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="transfer" aria-labelledby="transfer-title">
+      <div class="transfer-info">
+        <h2 id="transfer-title">Scanner transfer</h2>
+        <p class="subtle">Includes settings, all 10 banks, and channel programming.</p>
+        <p id="transfer-status" class="subtle" role="status" aria-live="polite">In desktop Chrome or Edge, connect a powered scanner by USB and select its serial or COM port.</p>
+        <progress id="progress" hidden aria-label="Scanner transfer progress"></progress>
+      </div>
+      <div class="transfer-controls">
+        <button id="read" class="outline" disabled>Read scanner</button>
+        <button id="write" class="primary" disabled>Write scanner</button>
+        <button id="cancel-transfer" class="outline" hidden>Cancel</button>
+      </div>
+      <div id="setup" class="setup" hidden>
+        <ol><li>Use desktop Chrome or Edge. Turn on the scanner and connect it with a USB data cable.</li><li>Close other scanner software, select <strong>Connect USB</strong>, then choose the scanner’s COM or serial port.</li><li>Exit the scanner’s menu before reading its memory. Export a CSV to back it up.</li></ol>
+        <div class="setup-actions"><label>Baud rate <select id="baud"><option value="auto">Auto detect</option></select></label>
+          <a href="https://info.uniden.com/twiki/bin/view/UnidenMan4/BC125AT" target="_blank" rel="noopener">BC125AT driver</a>
+          <a href="https://www.butel.nl/download/arc125/arc125_driver_installation.pdf" target="_blank" rel="noopener">UBC125XLT driver guide</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="confirm" class="confirm" aria-labelledby="confirm-title" hidden>
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-text"></p>
+      <div class="file-actions"><button id="confirm-cancel" class="outline">Cancel</button><button id="confirm-apply" class="primary"></button></div>
+    </section>
+
+    <div class="layout">
+      <div class="receiver-column">
+        <aside class="device" aria-label="Virtual scanner controls">
+          <div class="device-head">
+            <div><p class="device-caption">RECEIVER</p><h2>Live console</h2></div>
+            <span class="grille" aria-hidden="true"></span>
+          </div>
+          <div class="display-bezel"><div class="lcd" aria-label="Scanner LCD">
+            <div id="lcd-top" class="lcd-top"></div>
+            <div id="lcd-text" class="lcd-text"></div>
+            <div id="lcd-bottom" class="lcd-bottom"></div>
+          </div></div>
+          <div class="radio-controls">
+            <div id="radio-keys" class="radio-keys" aria-label="Scanner keypad">
+              <div class="key-row"><button data-key="hold">HOLD</button><button data-key="scan">SCAN</button><button data-key="search">SRCH</button></div>
+              <div class="key-row"><button data-key="func">FUNC</button><button data-key="menu">MENU</button><button data-key="lockout" title="Lockout">L/O</button></div>
+              <div class="key-row digits" id="digits"></div>
+            </div>
+            <div class="tuning">
+              <button class="rotary" id="rotary" aria-label="Tuning knob" aria-describedby="tuning-help" title="Turn by dragging, scrolling, or using the arrow keys. Click to press."><span aria-hidden="true"></span></button>
+              <span class="tuning-label" aria-hidden="true">TUNE</span><span id="tuning-help" class="sr-only">Drag or scroll to turn. Use arrow keys to turn or Enter to press.</span>
+            </div>
+          </div>
+          <div class="device-sliders">
+            <label for="volume">Volume <output id="volume-value" for="volume">8</output></label><input id="volume" type="range" min="0" max="15" value="8">
+            <label for="squelch">Squelch <output id="squelch-value" for="squelch">2</output></label><input id="squelch" type="range" min="0" max="15" value="2">
+          </div>
+          <p id="device-foot" class="device-foot"><i></i> Simulated display and keys</p>
+        </aside>
+
+        <section class="recording" aria-labelledby="recording-title">
+          <h2 id="recording-title">Audio recording</h2>
+          <p class="subtle">Connect the scanner’s headphone jack to a line-in or USB audio interface.</p>
+          <label class="field" for="audio-input">Audio input</label>
+          <div class="record-controls"><select id="audio-input"><option value="">Choose an input</option></select><button id="audio-allow" class="outline">Find inputs</button></div>
+          <div class="record-controls"><button id="record" class="primary" disabled>Record</button><button id="stop-recording" class="outline" disabled>Stop</button><span id="record-time" class="record-time" aria-label="Recording duration">00:00</span></div>
+          <p id="record-status" role="status" class="subtle"></p>
+          <audio id="record-preview" controls hidden aria-label="Recorded audio playback"></audio>
+          <div class="record-controls"><a id="save-audio" class="text-button" hidden>Save recording</a><button id="discard-audio" class="quiet" hidden>Discard</button></div>
+        </section>
+      </div>
+
+      <section class="workspace" aria-label="Scanner programming">
+        <div class="workspace-head">
+          <nav class="tabs" aria-label="Programming views">
+            <button data-view="channels" aria-current="page">Channels <span id="channel-total"></span></button>
+            <button data-view="settings">Settings</button>
+          </nav>
+          <div class="file-actions"><button class="outline" id="import">Import CSV</button><button class="outline" id="export">Export CSV</button></div>
+        </div>
+        <div class="banks-wrap" id="banks-wrap">
+          <div class="section-line"><h2>Memory banks</h2><p class="subtle">Select a bank to toggle scanning and open its channels.</p></div>
+          <div id="banks" class="banks" aria-label="Memory banks"></div>
+        </div>
+        <div id="channels-view" class="view">
+          <div class="table-toolbar">
+            <div><h2 id="bank-title"></h2><p id="bank-summary" class="subtle"></p></div>
+            <div class="table-actions">
+              <label class="bank-name">Bank name <input id="bank-name" maxlength="32" placeholder="Name this bank"></label>
+            </div>
+          </div>
+          <div class="table-wrap" tabindex="0" aria-label="Editable channel grid">
+            <table><thead><tr><th scope="col">CH</th><th scope="col">Channel name</th><th scope="col">MHz</th><th scope="col">Mode</th><th scope="col">Tone</th><th scope="col">Delay</th><th scope="col">Locked out</th><th scope="col">Priority</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody id="rows"></tbody></table>
+          </div>
+          <p id="channel-message" class="grid-message subtle" role="status">Edit any of the 50 slots. Use Clear to empty a programmed slot.</p>
+        </div>
+        <div id="settings-view" class="view" hidden>
+          <div class="table-toolbar"><div><h2>Scanner settings</h2><p class="subtle">Edit settings here, then write them to the scanner.</p></div></div>
+          <div id="settings-fields" class="settings-fields"></div>
+        </div>
+      </section>
+    </div>
+    <footer><span>CSV backups include all banks, channels, and settings. Recordings and scanner data stay on this device.</span><div class="file-actions"><button id="new-workspace" class="quiet">New workspace</button><button id="demo" class="quiet">Load demo data</button></div></footer>
+  </main>
+  <input id="file" type="file" accept=".csv,text/csv" hidden>
+  <div id="notice" class="notice" role="status" hidden></div>
+</body>
+</html>
